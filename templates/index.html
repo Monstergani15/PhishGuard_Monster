@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PhishGuard Pro v2 — Conformal URL & QR Scanner</title>
+  <style>
+    body { font-family: Segoe UI, sans-serif; background: #0f172a; color: #e2e8f0; max-width: 820px; margin: 40px auto; padding: 20px; }
+    .card { background: #1e293b; padding: 24px; border-radius: 12px; margin-bottom: 20px; word-wrap: break-word; }
+    input[type="text"], input[type="file"] { width: 100%; padding: 10px; margin: 8px 0 16px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; box-sizing: border-box; }
+    button { background: #3b82f6; color: #fff; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .badge { padding: 4px 10px; border-radius: 6px; font-weight: bold; }
+    .PHISHING { background: #ef4444; }
+    .LEGITIMATE { background: #22c55e; }
+    .MANUAL_REVIEW { background: #f59e0b; color: #000; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+    .metric { background: #0f172a; padding: 10px 14px; border-radius: 8px; border: 1px solid #334155; }
+    .metric small { color: #94a3b8; display: block; }
+  </style>
+</head>
+<body>
+  <h1>PhishGuard Pro v2 (Dual-Channel + Conformal)</h1>
+
+  <div class="card">
+    <form method="POST" enctype="multipart/form-data">
+      <label>Scan a URL:</label>
+      <input type="text" name="url" placeholder="https://example.com/login">
+      <label>Or Upload a QR Code Image:</label>
+      <input type="file" name="qr_image" accept="image/*">
+      <button type="submit">Analyze Threat</button>
+    </form>
+  </div>
+
+  {% if error %}
+    <div class="card" style="border-left: 4px solid #ef4444;">{{ error }}</div>
+  {% endif %}
+
+  {% if qr_info %}
+    <div class="card">
+      <h3>Pre-Scan QR Analysis</h3>
+      {% if qr_info.payload %}
+        <p><b>Payload:</b> {{ qr_info.payload }}</p>
+        <p><b>Type:</b> {{ qr_info.type }} — {{ qr_info.note }}</p>
+        <p><b>Decode Method:</b> {{ qr_info.decode_method }}</p>
+      {% endif %}
+
+      {% if qr_info.structural_features %}
+        <h4>Pre-Scan QR Structural Metrics</h4>
+        <div class="grid">
+          <div class="metric"><small>Dark Module Ratio</small><b>{{ qr_info.structural_features.qr_dark_module_ratio }}</b></div>
+          <div class="metric"><small>Color Stylization</small><b>{{ qr_info.structural_features.qr_color_stylization }}</b></div>
+          <div class="metric"><small>Sharpness (Laplacian)</small><b>{{ qr_info.structural_features.qr_sharpness_laplacian }}</b></div>
+          <div class="metric"><small>Edge Density</small><b>{{ qr_info.structural_features.qr_edge_density }}</b></div>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if result %}
+    <div class="card">
+      <h3>Verdict: <span class="badge {{ result.verdict }}">{{ result.verdict }}</span></h3>
+      <div class="grid">
+        <div class="metric"><small>Final Risk Score</small><b>{{ (result.final_probability * 100) | round(2) }}%</b></div>
+        <div class="metric"><small>Host-Only Score (Dual-Granularity)</small><b>{{ (result.host_only_probability * 100) | round(2) }}%</b></div>
+        <div class="metric"><small>Conformal Prediction Set (&alpha;={{ result.alpha }})</small><b>{{ result.conformal_set }}</b></div>
+        <div class="metric"><small>Model Disagreement (Std)</small><b>{{ result.model_disagreement }}</b></div>
+      </div>
+      <p style="margin-top: 14px;"><b>Per-Model Scores:</b> {{ result.per_model }}</p>
+      {% if result.reasons %}
+        <h4>Risk &amp; Guardrail Signals</h4>
+        <ul>{% for r in result.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+  {% endif %}
+</body>
+</html>

@@ -1,0 +1,11 @@
+flask==3.0.3
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.5.1
+xgboost==2.1.1
+joblib==1.4.2
+tldextract==5.1.2
+opencv-python==4.10.0.84
+pillow==10.4.0
+zxing-cpp==2.2.0
+requests==2.32.3

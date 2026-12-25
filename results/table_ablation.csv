@@ -1,0 +1,4 @@
+Configuration,ROC-AUC,PR-AUC,F1,Brier,ECE,Coverage (%),Selective Accuracy (%)
+1. Basic Lexical Only (14 feats),0.991,0.9918,0.9747,0.0198,0.0156,100.0,97.85
+2. + Advanced Deception & Token (25 feats),0.9961,0.9962,0.9833,0.0112,0.0032,100.0,98.58
+3. + Conformal Selective Prediction (alpha=0.05),0.9961,0.9962,0.9833,0.0112,0.0032,96.69,99.4
