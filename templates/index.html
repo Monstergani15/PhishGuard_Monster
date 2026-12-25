@@ -30,6 +30,20 @@
     </form>
   </div>
 
+  <!-- Live Webcam QR Scanner -->
+  <div class="card">
+    <h3>Live Webcam QR Scanner</h3>
+    <p style="color:#94a3b8; margin-top:0;">Hold a QR code on your phone in front of the webcam.</p>
+    <video id="webcam" autoplay playsinline style="width:100%; max-height:320px; border-radius:8px; background:#000; display:none;"></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+    <div style="margin-top:12px; display:flex; gap:10px;">
+      <button type="button" id="startCamBtn" onclick="startWebcam()">Start Webcam Scan</button>
+      <button type="button" id="stopCamBtn" onclick="stopWebcam()" style="background:#475569; display:none;">Stop Camera</button>
+    </div>
+    <p id="camStatus" style="margin-top:10px; color:#94a3b8;"></p>
+    <div id="liveResult"></div>
+  </div>
+
   {% if error %}
     <div class="card" style="border-left: 4px solid #ef4444;">{{ error }}</div>
   {% endif %}
@@ -71,5 +85,85 @@
       {% endif %}
     </div>
   {% endif %}
+
+  <script>
+    let stream = null;
+    let scanTimer = null;
+    let busy = false;
+
+    async function startWebcam() {
+      const video = document.getElementById("webcam");
+      const status = document.getElementById("camStatus");
+      document.getElementById("liveResult").innerHTML = "";
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = stream;
+        video.style.display = "block";
+        document.getElementById("startCamBtn").style.display = "none";
+        document.getElementById("stopCamBtn").style.display = "inline-block";
+        status.textContent = "Scanning... hold the phone QR code steady in front of the camera.";
+        scanTimer = setInterval(captureAndScan, 800);
+      } catch (err) {
+        status.textContent = "Camera error: " + err.message;
+      }
+    }
+
+    function stopWebcam() {
+      if (scanTimer) clearInterval(scanTimer);
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      document.getElementById("webcam").style.display = "none";
+      document.getElementById("startCamBtn").style.display = "inline-block";
+      document.getElementById("stopCamBtn").style.display = "none";
+      document.getElementById("camStatus").textContent = "Camera stopped.";
+    }
+
+    function captureAndScan() {
+      if (busy) return;
+      const video = document.getElementById("webcam");
+      if (!video.videoWidth) return;
+      busy = true;
+
+      const canvas = document.getElementById("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+
+      canvas.toBlob(async (blob) => {
+        try {
+          const fd = new FormData();
+          fd.append("frame", blob, "frame.png");
+          const res = await fetch("/scan-webcam", { method: "POST", body: fd });
+          const data = await res.json();
+
+          if (data.decoded) {
+            stopWebcam();
+            document.getElementById("camStatus").textContent = "QR Code detected!";
+            renderLiveResult(data);
+          }
+        } catch (e) {
+          console.error(e);
+        } finally {
+          busy = false;
+        }
+      }, "image/png");
+    }
+
+    function renderLiveResult(data) {
+      const q = data.qr_info || {};
+      const r = data.result;
+      let html = `<div style="margin-top:14px; padding:14px; background:#0f172a; border-radius:8px; border:1px solid #334155;">`;
+      html += `<p><b>Decoded Payload:</b> ${q.payload}</p>`;
+      html += `<p><b>Type:</b> ${q.type} — ${q.note}</p>`;
+      if (r) {
+        html += `<h4>Verdict: <span class="badge ${r.verdict}">${r.verdict}</span></h4>`;
+        html += `<p><b>Risk Score:</b> ${(r.final_probability * 100).toFixed(2)}% | <b>Conformal Set:</b> [${r.conformal_set.join(", ")}]</p>`;
+        if (r.reasons && r.reasons.length) {
+          html += `<ul>${r.reasons.map(x => `<li>${x}</li>`).join("")}</ul>`;
+        }
+      }
+      html += `</div>`;
+      document.getElementById("liveResult").innerHTML = html;
+    }
+  </script>
 </body>
 </html>
